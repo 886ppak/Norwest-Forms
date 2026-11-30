@@ -66,6 +66,7 @@
   th:first-child, td:first-child{ text-align:left; }
   tr.cur td{ background:#fff6f1; font-weight:700; }
   .grid td, .grid th{ text-align:center; padding:5px 3px; }
+  .grid-scroll{ margin:0; padding:0; }
   .grid{ width:max-content; min-width:100%; }
   .grid td:first-child, .grid th:first-child{ text-align:left; position:sticky; left:0; z-index:2; background:var(--card); width:200px; min-width:200px; white-space:normal; overflow-wrap:anywhere; padding-right:8px; box-shadow:4px 0 6px -4px rgba(0,0,0,.12); }
   .grid td:not(:first-child), .grid th:not(:first-child){ min-width:50px; }
@@ -206,7 +207,7 @@
 
     <div class="card">
       <h2>Per person <span class="sub">(timesheets, last 8 weeks)</span></h2>
-      <div class="scroll"><table class="grid" id="personGrid"></table></div>
+      <div class="scroll grid-scroll"><table class="grid" id="personGrid"></table></div>
       <div class="legend"><span class="mk ok">✓</span> on time &nbsp; <span class="mk late">L</span> late &nbsp; <span class="mk oth">lv</span>/<span class="mk oth">tr</span> leave / training only. &nbsp;<span class="mk ok">▣</span> installed app / <span class="mk alert">▣</span> installed + job alerts on / <span class="muted">▢</span> browser (since v1.47, latest form; no mark = sent before then). Names merged ignoring case; a resend counts once.</div>
     </div>
 
