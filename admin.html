@@ -66,8 +66,10 @@
   th:first-child, td:first-child{ text-align:left; }
   tr.cur td{ background:#fff6f1; font-weight:700; }
   .grid td, .grid th{ text-align:center; padding:5px 3px; }
-  .grid td:first-child, .grid th:first-child{ text-align:left; position:sticky; left:0; background:var(--card); max-width:118px; overflow:hidden; text-overflow:ellipsis; padding-right:6px; }
-  .grid .co{ font-size:9.5px; color:var(--muted); font-weight:700; margin-left:3px; }
+  .grid{ width:max-content; min-width:100%; }
+  .grid td:first-child, .grid th:first-child{ text-align:left; position:sticky; left:0; z-index:2; background:var(--card); width:200px; min-width:200px; white-space:normal; overflow-wrap:anywhere; padding-right:8px; box-shadow:4px 0 6px -4px rgba(0,0,0,.12); }
+  .grid td:not(:first-child), .grid th:not(:first-child){ min-width:50px; }
+  .grid .co{ font-size:9.5px; color:var(--muted); font-weight:700; margin-left:3px; white-space:nowrap; }
   .mk{ display:inline-block; min-width:20px; border-radius:5px; font-size:11px; font-weight:800; padding:2px 3px; }
   .mk.ok{ background:#e3f1e8; color:var(--good); }
   .mk.late{ background:#fde9e0; color:var(--accent-dark); }
