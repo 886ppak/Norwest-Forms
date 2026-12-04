@@ -1,4 +1,4 @@
-const CACHE_NAME = 'norwest-timesheet-v179';
+const CACHE_NAME = 'norwest-timesheet-v180';
 const APP_SHELL = [
   './',
   './index.html',
