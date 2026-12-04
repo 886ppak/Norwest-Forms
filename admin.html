@@ -223,6 +223,17 @@
     </div>
 
     <div class="card">
+      <h2>Send to one phone <span class="sub">only phones with job alerts on</span></h2>
+      <div style="display:grid; gap:8px">
+        <select id="pushName"></select>
+        <input id="pushTitle" type="text" maxlength="80" placeholder="Title">
+        <textarea id="pushBody" rows="3" maxlength="400" placeholder="Message"></textarea>
+        <div><button id="pushSend" class="btn" type="button">Send to this phone</button>
+          <div id="pushResult" class="muted small" style="margin-top:6px"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Health</h2>
       <ul class="plain health" id="healthList"></ul>
     </div>
@@ -299,6 +310,7 @@ const nameKey = n => (n || '').trim().replace(/\s+/g, ' ').toLowerCase();
 let subs = [], reports = [], usage = [], subsLive = false, repsLive = false, usageLive = false, gotData = false;
 let jobHealth = { state: 'loading' };
 let archive = { state: 'idle', months: [] };     // older months, read from Nextcloud via usageArchive
+let pushUser = null;                               // signed-in admin, for the one-phone sender
 let alertPeople = [];                              // [{name, alerts}] from nchAlertsAdmin
 let unsubs = [];
 
@@ -347,6 +359,10 @@ const USAGE_ARCHIVE_FN = useEmu
 const NCH_ALERTS_FN = useEmu
   ? 'http://127.0.0.1:5001/demo-norwest/australia-southeast1/nchAlertsAdmin'
   : 'https://australia-southeast1-norwest-forms.cloudfunctions.net/nchAlertsAdmin';
+// Sends one general message to one phone with job alerts on (owner-only; refuses if the name matches more than one phone).
+const PUSH_ONE_FN = useEmu
+  ? 'http://127.0.0.1:5001/demo-norwest/australia-southeast1/nchPushToDevice'
+  : 'https://australia-southeast1-norwest-forms.cloudfunctions.net/nchPushToDevice';
 const NCH_MUSE_HIST_FN = useEmu
   ? 'http://127.0.0.1:5001/demo-norwest/australia-southeast1/nchMuseHistory'
   : 'https://australia-southeast1-norwest-forms.cloudfunctions.net/nchMuseHistory';
@@ -527,6 +543,7 @@ async function museHistLoad(user) {
 }
 
 async function loadAlerts(user) {
+  pushUser = user;
   try {
     const token = await user.getIdToken();
     const r = await fetch(NCH_ALERTS_FN, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' });
@@ -536,8 +553,40 @@ async function loadAlerts(user) {
   } catch (e) {
     alertPeople = [];
   }
+  fillPushNames();
   render();
 }
+
+// One-phone sender: the dropdown only lists phones that have job alerts on.
+function fillPushNames() {
+  const sel = $('pushName');
+  if (!sel) return;
+  const names = alertPeople.filter(p => p.alerts).map(p => p.name).sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = names.length
+    ? names.map(n => `<option value="${hEsc(n)}">${hEsc(n)}</option>`).join('')
+    : '<option value="">No phones with alerts on</option>';
+}
+async function sendOnePhone() {
+  const out = $('pushResult');
+  const name = $('pushName').value, title = $('pushTitle').value.trim(), body = $('pushBody').value.trim();
+  if (!pushUser) { out.textContent = 'Sign in first.'; return; }
+  if (!name || !title || !body) { out.textContent = 'Pick a phone and fill in the title and message.'; return; }
+  if (!confirm(`Send this to ${name}'s phone ONLY?\n\n${title}\n${body}`)) { out.textContent = 'Not sent.'; return; }
+  out.textContent = 'Sending…';
+  try {
+    const token = await pushUser.getIdToken();
+    const r = await fetch(PUSH_ONE_FN, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, title, body }),
+    });
+    const j = await r.json().catch(() => ({}));
+    out.textContent = r.ok ? `Sent to ${name}'s phone.` : (j.error || 'Not sent (HTTP ' + r.status + ').');
+  } catch (e) {
+    out.textContent = 'Not sent: ' + e.message;
+  }
+}
+$('pushSend').addEventListener('click', sendOnePhone);
 
 // Older months. Firestore only has 90 days of detail, so anything past that
 // comes from the Nextcloud monthly totals that archiveUsageDaily writes.

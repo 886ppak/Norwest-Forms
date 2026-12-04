@@ -1378,6 +1378,74 @@ exports.nchAlertsAdmin = onRequest(
   }
 );
 
+// ---- Admin: send one general message to ONE phone that has alerts on. Owner-only.
+// Matches a single nchDevices row by name (exactly one, with a push subscription), then sends only to it.
+// Refuses if zero or more than one phone matches, so nothing goes to a crowd by accident.
+exports.nchPushToDevice = onRequest(
+  { region: REGION, invoker: 'public', maxInstances: 3, timeoutSeconds: 60, secrets: [VAPID_PRIVATE] },
+  async (req, res) => {
+    const origin = new URL(ADMIN_PAGE_URL.value()).origin;
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Vary', 'Origin');
+    if (req.method === 'OPTIONS') {
+      res.set('Access-Control-Allow-Methods', 'POST');
+      res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.set('Access-Control-Max-Age', '3600');
+      res.status(204).send('');
+      return;
+    }
+    if (req.method !== 'POST') { res.status(405).send('Method Not Allowed'); return; }
+    const auth = String(req.get('Authorization') || '');
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!token) { res.status(401).json({ error: 'Sign in first' }); return; }
+    let email;
+    try {
+      email = String((await getAuth().verifyIdToken(token)).email || '').toLowerCase();
+    } catch (e) {
+      res.status(401).json({ error: 'Sign in again' });
+      return;
+    }
+    if (!ADMIN_EMAILS.includes(email)) { res.status(403).json({ error: 'Not an admin account' }); return; }
+
+    const body = req.body || {};
+    const who = String(body.name || '').trim().toLowerCase();
+    const title = String(body.title || '').trim().slice(0, 80);
+    const text = String(body.body || '').trim().slice(0, 400);
+    if (!who || !title || !text) { res.status(400).json({ error: 'Need a name, a title and a message' }); return; }
+
+    const snap = await getFirestore().collection('nchDevices').get();
+    const hits = snap.docs.filter(d => {
+      const x = d.data() || {};
+      return x.push && String(x.name || '').trim().toLowerCase() === who;
+    });
+    if (hits.length !== 1) {
+      res.status(409).json({
+        error: hits.length ? hits.length + ' phones match this name, so nothing was sent' : 'No phone with alerts on has that name',
+        matches: hits.length,
+      });
+      return;
+    }
+    const dev = hits[0];
+    try {
+      webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE.value());
+      await webpush.sendNotification(dev.data().push, JSON.stringify({
+        title, body: text, url: './', kind: 'notice',
+      }), { TTL: 86400 });
+      console.log('nchPushToDevice: sent 1');
+      res.json({ sent: 1 });
+    } catch (e) {
+      const code = e && e.statusCode;
+      if (code === 404 || code === 410) {
+        await dev.ref.set({ push: FieldValue.delete() }, { merge: true });
+        res.status(410).json({ error: 'That phone\'s alert link has expired. It has to turn job alerts on again.' });
+        return;
+      }
+      console.error('nchPushToDevice failed', code || String(e && e.message || e).slice(0, 120));
+      res.status(502).json({ error: 'The push service did not accept it (' + (code || 'error') + ')' });
+    }
+  }
+);
+
 // A flagged parse, logged so the parser can be refined. Minimal fields only: no names, no email text.
 // Kept 90 days. Written only through the Admin SDK, so the rules keep clients out.
 exports.nchParseReview = onRequest(

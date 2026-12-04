@@ -1,4 +1,4 @@
-const CACHE_NAME = 'norwest-timesheet-v180';
+const CACHE_NAME = 'norwest-timesheet-v181';
 const APP_SHELL = [
   './',
   './index.html',
@@ -112,7 +112,8 @@ self.addEventListener('push', event => {
     icon: 'icons/icon-192.png',
     requireInteraction: true,
     // A suggested job ('Is this you?') needs a visual check in the app, so no Accept button on the alert.
-    actions: data.kind === 'suggest' ? [] : [{ action: 'accept', title: 'Accept' }],
+    // A general notice (kind 'notice') is just a message: no Accept button.
+    actions: (data.kind === 'suggest' || data.kind === 'notice') ? [] : [{ action: 'accept', title: 'Accept' }],
     data: { url: data.url || './?offers=1', offerId: data.offerId || '', installId: data.installId || '', kind: data.kind || 'match', title, body: options_body(data) }
   };
   event.waitUntil(self.registration.showNotification(title, options));
