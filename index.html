@@ -1551,7 +1551,9 @@ function renderDay(){
       </div>
     </div>`;
   });
-  html += `<button class="addjob" onclick="addJob()">+ Add job line</button>`;
+  // The NWP paper timesheet has two job blocks, so the app offers two lines for NWP (NCH's form has three).
+  const maxJobLines = isNWP ? 2 : 3;
+  if(d.jobs.length < maxJobLines) html += `<button class="addjob" onclick="addJob()">+ Add job line</button>`;
 
   html += `<div class="field" style="margin-top:16px"><label>Notes <span style="font-weight:500; text-transform:none; font-size:10.5px">(context for anything above standard — delays, extra hours, etc. Leave blank for N/A)</span></label>
     <textarea data-f="notes" rows="3" style="width:100%; font:inherit; padding:9px; border-radius:9px; border:1.5px solid var(--line); resize:vertical">${d.notes||''}</textarea>
@@ -1634,7 +1636,12 @@ function renderDay(){
     state.days[activeDay].higherDuties = e.target.value;
   });
 }
-function addJob(){ state.days[activeDay].jobs.push({no:'',client:'',hours:'',otherClient:false}); renderDay(); scheduleDraftSave(); }
+function addJob(){
+  const isNWPNow = getCompany()==='NWP';
+  const max = isNWPNow ? 2 : 3;
+  if(state.days[activeDay].jobs.length >= max){ showToast(`${isNWPNow?'NWP':'NCH'} timesheets have ${max} job lines.`); return; }
+  state.days[activeDay].jobs.push({no:'',client:'',hours:'',otherClient:false}); renderDay(); scheduleDraftSave();
+}
 
 function renderLeaveView(){
   const l = leaveState;
