@@ -1449,6 +1449,9 @@ function copyFromPreviousDay(){
   scheduleDraftSave();
 }
 
+// NWP shows 2 job rows (the standard sheet). A 3rd row appears only after "+ Add job line" or if it already has data.
+const jobHasContent = j => !!(j && (j.no || j.client || j.hours));
+const nwpShowJob3 = d => !!d.job3Shown || jobHasContent(d.jobs[2]);
 function renderDay(){
   const d = state.days[activeDay];
   const hrs = calcDailyHours(d);
@@ -1524,6 +1527,7 @@ function renderDay(){
   const clientLabel = isNWP ? 'Job client / description' : 'Job client';
   const clientList = CLIENTS;
   d.jobs.forEach((j,ji)=>{
+    if(isNWP && ji===2 && !nwpShowJob3(d)) return;
     const calHere = calJobsForDate(d.date);
     const calSel = (j.calKey && calHere.some(x => calJobKey(x) === j.calKey)) ? 'CAL:' + j.calKey : '';
     const isKnown = CLIENTS.includes(j.client);
@@ -1552,8 +1556,9 @@ function renderDay(){
     </div>`;
   });
   // Max 3 job lines per day. NWP's standard sheet has 2 blocks; a 3rd line makes a rescaled custom sheet.
-  if(d.jobs.length < 3) html += `<button class="addjob" onclick="addJob()">+ Add job line</button>`;
-  if(isNWP && state.days.some(x=>x.jobs.length>2)){
+  const canAddJob = isNWP ? !nwpShowJob3(d) : d.jobs.length < 3;
+  if(canAddJob) html += `<button class="addjob" onclick="addJob()">+ Add job line</button>`;
+  if(isNWP && state.days.some(nwpShowJob3)){
     html += `<div class="custom-sheet-warn" role="note" style="margin:10px 0; padding:10px 12px; border-radius:10px; background:#fff6e0; border:1.5px solid #e0b040; font-size:13px; line-height:1.4"><b>Custom sheet:</b> a 3rd job line makes this timesheet a custom sheet, rescaled to fit one page. The standard NWP sheet has 2 job lines.</div>`;
   }
 
@@ -1640,11 +1645,16 @@ function renderDay(){
 }
 function addJob(){
   const day = state.days[activeDay];
+  if(getCompany()==='NWP'){
+    // Pressing + Add job line shows the custom-sheet warning and reveals the 3rd row. Max 3 per day.
+    if(nwpShowJob3(day)){ showToast('Maximum 3 job lines per day.'); return; }
+    day.job3Shown = true;
+    showToast('A 3rd job line makes this a custom sheet, rescaled to fit one page. The standard NWP sheet has 2 job lines.');
+    renderDay(); scheduleDraftSave();
+    return;
+  }
   if(day.jobs.length >= 3){ showToast('Maximum 3 job lines per day.'); return; }
   day.jobs.push({no:'',client:'',hours:'',otherClient:false});
-  if(getCompany()==='NWP' && day.jobs.length === 3){
-    showToast('3 job lines: this will print as a custom sheet, rescaled to fit. The standard NWP sheet has 2.');
-  }
   renderDay(); scheduleDraftSave();
 }
 
@@ -2830,7 +2840,9 @@ function buildPdfNWP(){
 
   // Standard sheet = 2 job blocks. A 3rd job line makes a custom sheet: 3 blocks squeezed into the same
   // height (each row 2/3 as tall), so the footer and page size do not change.
-  const maxJobs = Math.max(1, ...state.days.map(d=>d.jobs.length));
+  // Lines used = up to the last job line that has data (empty rows don't count).
+  const usedJobs = day => day.jobs.reduce((n,j,i)=> jobHasContent(j) ? i+1 : n, 0);
+  const maxJobs = Math.max(1, ...state.days.map(usedJobs));
   const jobBlocks = Math.max(2, Math.min(maxJobs, 3));
   const customSheet = jobBlocks > 2;
   const jobRowH = customSheet ? rowH*6/9 : rowH;
