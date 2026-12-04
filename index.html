@@ -1485,7 +1485,7 @@ function renderDay(){
       <div style="margin-top:14px">
         <div class="field"><label>Stand down (hrs)</label><input type="number" inputmode="decimal" data-f="nsStand" value="${d.nsStand}"></div>
         <div class="field"><label>Travel hours (flight hrs)</label><input type="number" inputmode="decimal" data-f="fifo" value="${d.fifo}"></div>
-        <div class="daily-total"><span class="lbl">Total payable hours <span style="font-weight:500; text-transform:none; font-size:10.5px">(sum of job hours)</span></span><span class="num" id="nwpPayableNum">${hrs.toFixed(1)}</span></div>
+        <div class="daily-total"><span class="lbl">Total payable hours <span style="font-weight:500; text-transform:none; font-size:10.5px">(job hours + flight hours)</span></span><span class="num" id="nwpPayableNum">${(hrs+(parseFloat(d.fifo)||0)).toFixed(1)}</span></div>
       </div>
       <h2 style="margin-top:16px">Allowance</h2>
       <div class="field"><label>Higher Duties (Crane Size)</label>
@@ -1563,6 +1563,10 @@ function renderDay(){
     inp.addEventListener('input', e=>{
       state.days[activeDay][e.target.dataset.f] = e.target.value;
       // start/finish/lunch are informational only — no recalculation triggered
+      if(e.target.dataset.f==='fifo'){
+        const payEl = document.getElementById('nwpPayableNum');
+        if(payEl) payEl.textContent = (calcDailyHours(state.days[activeDay]) + (parseFloat(e.target.value)||0)).toFixed(1);
+      }
       renderTotals();
     });
   });
@@ -1586,7 +1590,7 @@ function renderDay(){
         document.getElementById('dailyTotalNum').textContent = dayHrs.toFixed(1);
         if(isNWP){
           const payEl = document.getElementById('nwpPayableNum');
-          if(payEl) payEl.textContent = dayHrs.toFixed(1);
+          if(payEl) payEl.textContent = (dayHrs + (parseFloat(state.days[activeDay].fifo)||0)).toFixed(1);
         }
         renderTabs(); renderTotals();
       }
@@ -2752,7 +2756,7 @@ function buildPdfNWP(){
     ['Total Work Hours:', dailyTotals, {fill:YG}],
     ['Stand Down:', state.days.map(d=>d.nsStand||''), {}],
     ['Travel Hours (Flight Hrs):', state.days.map(d=>d.fifo||''), {}],
-    ['TOTAL PAYABLE HOURS:', dailyTotals, {fill:PEACH}],
+    ['TOTAL PAYABLE HOURS:', state.days.map(d=>(calcDailyHours(d)+(parseFloat(d.fifo)||0)).toFixed(1)), {fill:PEACH}],
   ];
   rows.forEach(([label,vals,opt])=>{
     drawCell(doc,left,gy,rowLabelW,rowH,label,{align:'right',bold:true,size:7.3});
