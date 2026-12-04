@@ -1551,9 +1551,11 @@ function renderDay(){
       </div>
     </div>`;
   });
-  // The NWP paper timesheet has two job blocks, so the app offers two lines for NWP (NCH's form has three).
-  const maxJobLines = isNWP ? 2 : 3;
-  if(d.jobs.length < maxJobLines) html += `<button class="addjob" onclick="addJob()">+ Add job line</button>`;
+  // Max 3 job lines per day. NWP's standard sheet has 2 blocks; a 3rd line makes a rescaled custom sheet.
+  if(d.jobs.length < 3) html += `<button class="addjob" onclick="addJob()">+ Add job line</button>`;
+  if(isNWP && state.days.some(x=>x.jobs.length>2)){
+    html += `<div class="custom-sheet-warn" role="note" style="margin:10px 0; padding:10px 12px; border-radius:10px; background:#fff6e0; border:1.5px solid #e0b040; font-size:13px; line-height:1.4"><b>Custom sheet:</b> a 3rd job line makes this timesheet a custom sheet, rescaled to fit one page. The standard NWP sheet has 2 job lines.</div>`;
+  }
 
   html += `<div class="field" style="margin-top:16px"><label>Notes <span style="font-weight:500; text-transform:none; font-size:10.5px">(context for anything above standard — delays, extra hours, etc. Leave blank for N/A)</span></label>
     <textarea data-f="notes" rows="3" style="width:100%; font:inherit; padding:9px; border-radius:9px; border:1.5px solid var(--line); resize:vertical">${d.notes||''}</textarea>
@@ -1637,10 +1639,13 @@ function renderDay(){
   });
 }
 function addJob(){
-  const isNWPNow = getCompany()==='NWP';
-  const max = isNWPNow ? 2 : 3;
-  if(state.days[activeDay].jobs.length >= max){ showToast(`${isNWPNow?'NWP':'NCH'} timesheets have ${max} job lines.`); return; }
-  state.days[activeDay].jobs.push({no:'',client:'',hours:'',otherClient:false}); renderDay(); scheduleDraftSave();
+  const day = state.days[activeDay];
+  if(day.jobs.length >= 3){ showToast('Maximum 3 job lines per day.'); return; }
+  day.jobs.push({no:'',client:'',hours:'',otherClient:false});
+  if(getCompany()==='NWP' && day.jobs.length === 3){
+    showToast('3 job lines: this will print as a custom sheet, rescaled to fit. The standard NWP sheet has 2.');
+  }
+  renderDay(); scheduleDraftSave();
 }
 
 function renderLeaveView(){
@@ -2823,21 +2828,27 @@ function buildPdfNWP(){
   });
   gy += rowH;
 
-  drawCell(doc, left, gy, right-left, sectionHeadH, 'JOB DETAILS', {align:'center',bold:true,size:8,fill:GREY});
+  // Standard sheet = 2 job blocks. A 3rd job line makes a custom sheet: 3 blocks squeezed into the same
+  // height (each row 2/3 as tall), so the footer and page size do not change.
+  const maxJobs = Math.max(1, ...state.days.map(d=>d.jobs.length));
+  const jobBlocks = Math.max(2, Math.min(maxJobs, 3));
+  const customSheet = jobBlocks > 2;
+  const jobRowH = customSheet ? rowH*6/9 : rowH;
+  const jobHead = customSheet ? 'JOB DETAILS (CUSTOM SHEET: 3 JOB LINES, RESCALED TO FIT)' : 'JOB DETAILS';
+  drawCell(doc, left, gy, right-left, sectionHeadH, jobHead, {align:'center',bold:true,size:8,fill:GREY});
   gy += sectionHeadH;
 
-  const maxJobs = Math.max(1, ...state.days.map(d=>d.jobs.length));
-  for(let ji=0; ji<Math.min(maxJobs,2); ji++){
+  for(let ji=0; ji<jobBlocks; ji++){
     [['no','Job No/Docket No:',null],['client','Job Client/Description:',null],['hours','Job Hours:',YG]].forEach(([key,label,fill])=>{
-      drawCell(doc,left,gy,rowLabelW,rowH,label,{align:'right',bold:true,size:7.3});
+      drawCell(doc,left,gy,rowLabelW,jobRowH,label,{align:'right',bold:true,size:7.3});
       x = left+rowLabelW;
       state.days.forEach((d,i)=>{
         const j = d.jobs[ji];
         const val = j? (j[key]||''): '';
-        drawCell(doc,x,gy,dayColW[i],rowH,val,{align:'center',size:7,fill,color:INK,fit:key==='client'});
+        drawCell(doc,x,gy,dayColW[i],jobRowH,val,{align:'center',size:7,fill,color:INK,fit:key==='client'});
         x += dayColW[i];
       });
-      gy += rowH;
+      gy += jobRowH;
     });
   }
 
