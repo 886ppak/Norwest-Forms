@@ -3942,9 +3942,9 @@ function reviewTimesheet(){
       <div style="font-weight:800; font-size:16px; margin-bottom:4px">Check your timesheet</div>
       <div style="color:var(--muted,#5b606b); font-size:13px; margin-bottom:12px">These are the totals payroll will see. Go back to change anything.</div>
       ${body}
-      <div class="btnrow" style="margin-top:14px">
-        <button class="btn-secondary" onclick="closeReviewTimesheet()">Back</button>
-        <button class="btn-primary" onclick="sendFromReview()">Send</button>
+      <div style="display:grid; gap:10px; margin-top:16px; position:sticky; bottom:-16px; background:var(--card,#fff); padding-top:10px">
+        <button class="btn-primary" onclick="sendFromReview()" style="width:100%; min-height:56px; font-size:18px; font-weight:800; border-radius:14px">Send</button>
+        <button class="btn-secondary" onclick="closeReviewTimesheet()" style="width:100%; min-height:52px; font-size:16px; font-weight:700; border-radius:14px">Back, change something</button>
       </div>
     </div>`;
   sheet.style.display = 'flex';
