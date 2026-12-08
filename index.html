@@ -805,10 +805,10 @@
 </div>
 
 <div class="actionbar" id="timesheetActionbar">
-  <div class="hint">Submit & Send copies <b id="timesheetHintEmail">admin@norwestcranehire.com.au</b> to your clipboard, then opens Gmail with your PDF attached — paste it into "To" and hit send.</div>
+  <div class="hint">Review & Send shows your totals first. Then Send copies <b id="timesheetHintEmail">admin@norwestcranehire.com.au</b> to your clipboard, then opens Gmail with your PDF attached — paste it into "To" and hit send.</div>
   <div class="btnrow">
     <button class="btn-secondary" onclick="downloadPdf()">Download PDF</button>
-    <button class="btn-primary" onclick="submitTimesheet()">Submit & Send</button>
+    <button class="btn-primary" onclick="reviewTimesheet()">Review & Send</button>
   </div>
 </div>
 
@@ -3888,6 +3888,68 @@ function logCalImport(count, via){
     jobs: {integerValue: String(Math.max(0, count|0))},
     company: {stringValue: (typeof getCompany === 'function' ? (getCompany()||'') : '').slice(0,10)}
   });
+}
+
+// ---- Review step before sending: a copy of the totals box, then Send (which runs submitTimesheet as before).
+function timesheetTotals(){
+  const sumOf = f => state.days.reduce((s,d)=>s+f(d),0);
+  const isN = getCompany()==='NWP';
+  const num = v => parseFloat(v)||0;
+  return {
+    isN,
+    days: state.days.map((d,i)=>({ label: DAYS[i].slice(0,3), work: calcDailyHours(d), flight: num(d.fifo) })),
+    work: sumOf(d=>calcDailyHours(d)),
+    flight: sumOf(d=>num(d.fifo)),
+    stand: sumOf(d=>num(d.nsStand)),
+    lead: sumOf(d=>d.leadHand==='Yes'?calcDailyHours(d):0),
+    higher: sumOf(d=>d.higherDuties?calcDailyHours(d):0),
+    heavy: sumOf(d=>d.heavyRigging==='Yes'?calcDailyHours(d):0),
+  };
+}
+function reviewTimesheet(){
+  if(!validateRequiredFields('submitting')) return;
+  const t = timesheetTotals();
+  const f = n => n.toFixed(1);
+  const row = (label, val, strong) => `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line,#e5e0d4)${strong?'; font-weight:800':''}"><span>${label}</span><span style="font-variant-numeric:tabular-nums">${val}</span></div>`;
+  let body;
+  if(t.isN){
+    body = `<div style="margin-bottom:10px">${row('Total hours', f(t.work), true)}</div>`;
+  } else {
+    const rows = t.days.map(r=>`<tr><td style="padding:4px 6px">${r.label}</td><td style="text-align:right; padding:4px 6px">${f(r.work)}</td><td style="text-align:right; padding:4px 6px">${f(r.flight)}</td><td style="text-align:right; padding:4px 6px; font-weight:700">${f(r.work+r.flight)}</td></tr>`).join('');
+    body = `<table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px"><thead><tr><th style="text-align:left; padding:4px 6px">Day</th><th style="text-align:right; padding:4px 6px">Work</th><th style="text-align:right; padding:4px 6px">Flight</th><th style="text-align:right; padding:4px 6px">Payable</th></tr></thead><tbody>${rows}</tbody></table>`
+      + row('Total work hours', f(t.work))
+      + row('Travel (flight) hours', f(t.flight))
+      + row('Stand down', f(t.stand))
+      + row('Leading hand', f(t.lead))
+      + row('Higher duties', f(t.higher))
+      + row('Heavy rigging', f(t.heavy))
+      + row('TOTAL PAYABLE HOURS', f(t.work + t.flight), true);
+  }
+  let sheet = document.getElementById('reviewSheet');
+  if(!sheet){
+    sheet = document.createElement('div');
+    sheet.id = 'reviewSheet';
+    sheet.setAttribute('style','position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:1000; display:flex; align-items:center; justify-content:center; padding:16px');
+    document.body.appendChild(sheet);
+  }
+  sheet.innerHTML = `<div role="dialog" aria-label="Review timesheet" style="background:var(--card,#fff); color:var(--ink,#1d1f24); border-radius:14px; padding:16px; width:100%; max-width:460px; max-height:90vh; overflow:auto; font-size:14px">
+      <div style="font-weight:800; font-size:16px; margin-bottom:4px">Check your timesheet</div>
+      <div style="color:var(--muted,#5b606b); font-size:13px; margin-bottom:12px">These are the totals payroll will see. Go back to change anything.</div>
+      ${body}
+      <div class="btnrow" style="margin-top:14px">
+        <button class="btn-secondary" onclick="closeReviewTimesheet()">Back</button>
+        <button class="btn-primary" onclick="sendFromReview()">Send</button>
+      </div>
+    </div>`;
+  sheet.style.display = 'flex';
+}
+function closeReviewTimesheet(){
+  const sheet = document.getElementById('reviewSheet');
+  if(sheet) sheet.style.display = 'none';
+}
+function sendFromReview(){
+  closeReviewTimesheet();
+  submitTimesheet();
 }
 
 async function submitTimesheet(){
