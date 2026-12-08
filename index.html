@@ -3912,8 +3912,14 @@ function reviewTimesheet(){
   const f = n => n.toFixed(1);
   const row = (label, val, strong) => `<div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line,#e5e0d4)${strong?'; font-weight:800':''}"><span>${label}</span><span style="font-variant-numeric:tabular-nums">${val}</span></div>`;
   let body;
-  if(t.isN){
-    body = `<div style="margin-bottom:10px">${row('Total hours', f(t.work), true)}</div>`;
+  if(!t.isN){
+    // NCH: daily hours, allowances, and total hours (no travel/stand-down rows on the NCH sheet)
+    const rows = t.days.map(r=>`<tr><td style="padding:4px 6px">${r.label}</td><td style="text-align:right; padding:4px 6px; font-weight:700">${f(r.work)}</td></tr>`).join('');
+    body = `<table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px"><thead><tr><th style="text-align:left; padding:4px 6px">Day</th><th style="text-align:right; padding:4px 6px">Hours</th></tr></thead><tbody>${rows}</tbody></table>`
+      + row('Leading hand', f(t.lead))
+      + row('Higher duties', f(t.higher))
+      + row('Heavy rigging', f(t.heavy))
+      + row('TOTAL HOURS', f(t.work), true);
   } else {
     const rows = t.days.map(r=>`<tr><td style="padding:4px 6px">${r.label}</td><td style="text-align:right; padding:4px 6px">${f(r.work)}</td><td style="text-align:right; padding:4px 6px">${f(r.flight)}</td><td style="text-align:right; padding:4px 6px; font-weight:700">${f(r.work+r.flight)}</td></tr>`).join('');
     body = `<table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:10px"><thead><tr><th style="text-align:left; padding:4px 6px">Day</th><th style="text-align:right; padding:4px 6px">Work</th><th style="text-align:right; padding:4px 6px">Flight</th><th style="text-align:right; padding:4px 6px">Payable</th></tr></thead><tbody>${rows}</tbody></table>`
